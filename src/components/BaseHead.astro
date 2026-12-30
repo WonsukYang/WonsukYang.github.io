@@ -137,6 +137,18 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 {ogType === 'article' && <meta property="article:author" content={SITE.author.name} />}
 {ogType === 'article' && tags.map((tag) => <meta property="article:tag" content={tag} />)}
 
+<!-- Academic / Citation Meta (Google Scholar & research aggregators) -->
+{ogType === 'article' && <meta name="citation_title" content={title.replace(/ — .*$/, '')} />}
+{ogType === 'article' && <meta name="citation_author" content={SITE.author.name} />}
+{ogType === 'article' && pubDate && (
+  <meta
+    name="citation_publication_date"
+    content={pubDate.toISOString().slice(0, 10).replace(/-/g, '/')}
+  />
+)}
+{ogType === 'article' && <meta name="citation_language" content={locale} />}
+{ogType === 'article' && <meta name="citation_fulltext_html_url" content={canonical} />}
+
 <!-- Twitter / X Card -->
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content={title} />

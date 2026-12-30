@@ -3,18 +3,22 @@
  * Cross-post published blog articles to X (Twitter), Threads, and LinkedIn.
  * Zero external dependencies — uses Node 22+ built-in fetch and node:crypto.
  *
+ * Features:
+ *   - UTM tagging on all shared links (?utm_source=x|threads|linkedin&utm_medium=social&utm_campaign=blog)
+ *   - X link-in-reply thread mode (default ON, disable with X_THREAD=false) to avoid feed link throttling
+ *   - Per-platform deduplication via .github/syndicated.json
+ *   - Live URL readiness polling before posting
+ *   - Graceful skip for any platform whose secrets are not configured
+ *
  * Environment variables:
  *   SITE_URL                - Defaults to https://wonsukyang.github.io
  *   DRY_RUN                 - "true" (default) prints payloads without posting
  *   PLATFORMS               - Comma-separated list: "x,threads,linkedin"
+ *   X_THREAD                - "true" (default) posts hook + TL;DR in Tweet 1 and link in reply Tweet 2
+ *   UTM_CAMPAIGN            - Defaults to "blog"
  *   TARGET_POST             - Optional relative path or slug to syndicate (overrides auto-discovery)
  *   STATE_FILE              - Defaults to .github/syndicated.json
  *   WAIT_FOR_LIVE_SECONDS   - Seconds to wait for canonical URL HTTP 200 (default 180 in live mode, 0 in dry run)
- *
- * Platform secrets:
- *   X:        X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET
- *   Threads:  THREADS_USER_ID, THREADS_ACCESS_TOKEN
- *   LinkedIn: LINKEDIN_ACCESS_TOKEN, LINKEDIN_PERSON_URN, optional LINKEDIN_API_VERSION (YYYYMM)
  */
 
 import { createHmac, randomBytes } from 'node:crypto';
@@ -23,6 +27,8 @@ import { join, relative, sep } from 'node:path';
 
 const SITE_URL = (process.env.SITE_URL || 'https://wonsukyang.github.io').replace(/\/+$/, '');
 const DRY_RUN = (process.env.DRY_RUN ?? 'true').toLowerCase() !== 'false';
+const X_THREAD = (process.env.X_THREAD ?? 'true').toLowerCase() !== 'false';
+const UTM_CAMPAIGN = (process.env.UTM_CAMPAIGN || 'blog').trim();
 const TARGET_POST = (process.env.TARGET_POST || '').trim();
 const STATE_FILE = process.env.STATE_FILE || '.github/syndicated.json';
 const CONTENT_DIR = join(process.cwd(), 'src', 'content', 'blog');
@@ -56,7 +62,7 @@ function parseFrontmatter(raw) {
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!match) return {};
   const lines = match[1].split(/\r?\n/);
-  const data = { tags: [], socialText: {} };
+  const data = { tags: [], tldr: [], socialText: {} };
 
   let currentListKey = null;
   let inSocialText = false;
@@ -64,7 +70,6 @@ function parseFrontmatter(raw) {
   for (const line of lines) {
     if (!line.trim() || line.trim().startsWith('#')) continue;
 
-    // Nested socialText key
     if (inSocialText && /^  [a-zA-Z]+:/.test(line)) {
       const idx = line.indexOf(':');
       const key = line.slice(0, idx).trim();
@@ -73,9 +78,8 @@ function parseFrontmatter(raw) {
       continue;
     }
 
-    // List item for tags
-    if (currentListKey === 'tags' && /^\s*-\s+/.test(line)) {
-      data.tags.push(unquote(line.replace(/^\s*-\s+/, '')));
+    if ((currentListKey === 'tags' || currentListKey === 'tldr') && /^\s*-\s+/.test(line)) {
+      data[currentListKey].push(unquote(line.replace(/^\s*-\s+/, '')));
       continue;
     }
 
@@ -88,15 +92,15 @@ function parseFrontmatter(raw) {
 
       if (key === 'socialText') {
         inSocialText = true;
-      } else if (key === 'tags') {
+      } else if (key === 'tags' || key === 'tldr') {
         if (rest.startsWith('[') && rest.endsWith(']')) {
-          data.tags = rest
+          data[key] = rest
             .slice(1, -1)
             .split(',')
             .map((s) => unquote(s))
             .filter(Boolean);
         } else {
-          currentListKey = 'tags';
+          currentListKey = key;
         }
       } else if (key === 'draft' || key === 'syndicate' || key === 'featured') {
         data[key] = rest.toLowerCase() === 'true';
@@ -146,13 +150,22 @@ function loadPost(filePath) {
     title: fm.title || slug,
     description: fm.description || '',
     tags: Array.isArray(fm.tags) ? fm.tags : [],
+    tldr: Array.isArray(fm.tldr) ? fm.tldr : [],
     draft: Boolean(fm.draft),
     syndicate: Boolean(fm.syndicate),
     socialText: fm.socialText || {},
   };
 }
 
-// ---------- Copy Formatting ----------
+// ---------- UTM & Copy Formatting ----------
+
+function appendUtm(rawUrl, platform) {
+  const u = new URL(rawUrl);
+  u.searchParams.set('utm_source', platform);
+  u.searchParams.set('utm_medium', 'social');
+  if (UTM_CAMPAIGN) u.searchParams.set('utm_campaign', UTM_CAMPAIGN);
+  return u.href;
+}
 
 function formatHashtags(tags, max = 3) {
   return tags
@@ -168,19 +181,20 @@ function truncateText(text, maxChars) {
   return `${chars.slice(0, Math.max(0, maxChars - 1)).join('').trimEnd()}…`;
 }
 
-function buildXText(post) {
+function buildXSingleTweet(post) {
+  const trackedUrl = appendUtm(post.url, 'x');
   const custom = post.socialText?.x?.trim();
   const hashtags = formatHashtags(post.tags, 2);
   // On X, any URL counts as 23 characters via t.co shortening.
   const urlWeight = 23;
-  const footer = `\n\n${hashtags ? `${hashtags}\n` : ''}${post.url}`;
+  const footer = `\n\n${hashtags ? `${hashtags}\n` : ''}${trackedUrl}`;
   const footerWeight = 2 + (hashtags ? Array.from(hashtags).length + 1 : 0) + urlWeight;
   const budget = 280 - footerWeight;
 
   if (custom) {
     if (custom.includes(post.url)) {
       const customWithoutUrl = custom.replace(post.url, '').trim();
-      return `${truncateText(customWithoutUrl, 280 - urlWeight - 1)} ${post.url}`;
+      return `${truncateText(customWithoutUrl, 280 - urlWeight - 1)} ${trackedUrl}`;
     }
     return `${truncateText(custom, budget)}${footer}`;
   }
@@ -189,16 +203,48 @@ function buildXText(post) {
   return `${truncateText(head, budget)}${footer}`;
 }
 
+function buildXThread(post) {
+  const trackedUrl = appendUtm(post.url, 'x');
+  const custom = post.socialText?.x?.trim();
+  const hashtags = formatHashtags(post.tags, 2);
+
+  // If author explicitly embedded URL inside custom copy, honor single-tweet format
+  if (custom && custom.includes(post.url)) {
+    return [buildXSingleTweet(post)];
+  }
+
+  const cta =
+    post.lang === 'ko'
+      ? `전체 글 읽기 👇\n${trackedUrl}`
+      : `Read the full post 👇\n${trackedUrl}`;
+
+  if (custom) {
+    const tail = `\n\n${hashtags ? `${hashtags} ` : ''}🧵👇`;
+    const main = `${truncateText(custom, 280 - Array.from(tail).length)}${tail}`;
+    return [main, cta];
+  }
+
+  const bullets = post.tldr
+    .slice(0, 2)
+    .map((b) => `• ${truncateText(b, 85)}`)
+    .join('\n');
+
+  const body = bullets ? `${post.title}\n\n${bullets}` : `${post.title}\n\n${post.description}`;
+  const tail = `\n\n${hashtags ? `${hashtags} ` : ''}🧵👇`;
+  const main = `${truncateText(body, 280 - Array.from(tail).length)}${tail}`;
+  return [main, cta];
+}
+
 function buildThreadsText(post) {
+  const trackedUrl = appendUtm(post.url, 'threads');
   const custom = post.socialText?.threads?.trim();
   const hashtags = formatHashtags(post.tags, 3);
-  const url = post.url;
-  const suffix = `\n\n${hashtags ? `${hashtags}\n` : ''}${url}`;
+  const suffix = `\n\n${hashtags ? `${hashtags}\n` : ''}${trackedUrl}`;
   const budget = 500 - Array.from(suffix).length;
 
   if (custom) {
-    if (custom.includes(url)) {
-      return truncateText(custom, 500);
+    if (custom.includes(post.url)) {
+      return truncateText(custom.replace(post.url, trackedUrl), 500);
     }
     return `${truncateText(custom, budget)}${suffix}`;
   }
@@ -208,13 +254,21 @@ function buildThreadsText(post) {
 }
 
 function buildLinkedInText(post) {
+  const trackedUrl = appendUtm(post.url, 'linkedin');
   const custom = post.socialText?.linkedin?.trim();
   const hashtags = formatHashtags(post.tags, 5);
-  if (custom) return hashtags && !custom.includes('#') ? `${custom}\n\n${hashtags}` : custom;
+  if (custom) {
+    const withTracked = custom.includes(post.url)
+      ? custom.replace(post.url, trackedUrl)
+      : custom;
+    return hashtags && !withTracked.includes('#')
+      ? `${withTracked}\n\n${hashtags}`
+      : withTracked;
+  }
 
   const parts = [post.title];
   if (post.description) parts.push('', post.description);
-  parts.push('', post.url);
+  parts.push('', trackedUrl);
   if (hashtags) parts.push('', hashtags);
   return parts.join('\n');
 }
@@ -284,45 +338,60 @@ function buildOAuth1Header(method, url, { apiKey, apiSecret, accessToken, access
 
 // ---------- Platform Publishers ----------
 
-async function publishToX(post) {
-  const apiKey = process.env.X_API_KEY;
-  const apiSecret = process.env.X_API_SECRET;
-  const accessToken = process.env.X_ACCESS_TOKEN;
-  const accessSecret = process.env.X_ACCESS_TOKEN_SECRET;
-  const text = buildXText(post);
-
-  if (DRY_RUN) {
-    console.log(`\n[DRY RUN][X] ${post.key}\n---\n${text}\n---`);
-    return { status: 'dry-run' };
-  }
-
-  if (!apiKey || !apiSecret || !accessToken || !accessSecret) {
-    console.log(`[SKIP][X] Missing X API secrets for ${post.key}`);
-    return { status: 'skipped' };
-  }
-
+async function postTweet(payload, creds) {
   const endpoint = 'https://api.x.com/2/tweets';
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
-      Authorization: buildOAuth1Header('POST', endpoint, {
-        apiKey,
-        apiSecret,
-        accessToken,
-        accessSecret,
-      }),
+      Authorization: buildOAuth1Header('POST', endpoint, creds),
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(payload),
   });
 
   const body = await res.text();
   if (!res.ok) {
     throw new Error(`X API failed (${res.status}): ${body}`);
   }
-  const parsed = JSON.parse(body);
-  console.log(`[POSTED][X] ${post.key} -> id=${parsed.data?.id ?? 'ok'}`);
-  return { status: 'posted', id: parsed.data?.id ?? null };
+  return JSON.parse(body);
+}
+
+async function publishToX(post) {
+  const creds = {
+    apiKey: process.env.X_API_KEY,
+    apiSecret: process.env.X_API_SECRET,
+    accessToken: process.env.X_ACCESS_TOKEN,
+    accessSecret: process.env.X_ACCESS_TOKEN_SECRET,
+  };
+  const tweets = X_THREAD ? buildXThread(post) : [buildXSingleTweet(post)];
+
+  if (DRY_RUN) {
+    console.log(`\n[DRY RUN][X] ${post.key} (${tweets.length > 1 ? 'thread' : 'single'})`);
+    tweets.forEach((t, i) => {
+      console.log(`--- Tweet ${i + 1}/${tweets.length} ---\n${t}`);
+    });
+    console.log('---');
+    return { status: 'dry-run' };
+  }
+
+  if (!creds.apiKey || !creds.apiSecret || !creds.accessToken || !creds.accessSecret) {
+    console.log(`[SKIP][X] Missing X API secrets for ${post.key}`);
+    return { status: 'skipped' };
+  }
+
+  let previousId = null;
+  const postedIds = [];
+  for (const text of tweets) {
+    const payload = previousId
+      ? { text, reply: { in_reply_to_tweet_id: previousId } }
+      : { text };
+    const parsed = await postTweet(payload, creds);
+    previousId = parsed.data?.id ?? null;
+    if (previousId) postedIds.push(previousId);
+  }
+
+  console.log(`[POSTED][X] ${post.key} -> ids=${postedIds.join(',') || 'ok'}`);
+  return { status: 'posted', id: postedIds[0] ?? null, replyIds: postedIds.slice(1) };
 }
 
 async function publishToThreads(post) {
@@ -382,6 +451,7 @@ async function publishToLinkedIn(post) {
   const accessToken = process.env.LINKEDIN_ACCESS_TOKEN;
   const rawUrn = process.env.LINKEDIN_PERSON_URN;
   const apiVersion = process.env.LINKEDIN_API_VERSION || getDefaultLinkedInVersion();
+  const trackedUrl = appendUtm(post.url, 'linkedin');
   const commentary = buildLinkedInText(post);
   const authorUrn = rawUrn?.startsWith('urn:li:') ? rawUrn : `urn:li:person:${rawUrn || ''}`;
 
@@ -398,7 +468,7 @@ async function publishToLinkedIn(post) {
     isReshareDisabledByAuthor: false,
     content: {
       article: {
-        source: post.url,
+        source: trackedUrl,
         title: post.title.slice(0, 400),
         description: post.description.slice(0, 4000),
       },
@@ -407,7 +477,7 @@ async function publishToLinkedIn(post) {
 
   if (DRY_RUN) {
     console.log(
-      `\n[DRY RUN][LinkedIn] ${post.key} (Linkedin-Version: ${apiVersion})\n---\n${commentary}\nArticle card: ${post.url}\n---`,
+      `\n[DRY RUN][LinkedIn] ${post.key} (Linkedin-Version: ${apiVersion})\n---\n${commentary}\nArticle card: ${trackedUrl}\n---`,
     );
     return { status: 'dry-run' };
   }
@@ -484,7 +554,7 @@ async function main() {
   }
 
   console.log(
-    `Syndication mode: ${DRY_RUN ? 'DRY RUN' : 'LIVE'} | Platforms: ${PLATFORMS.join(', ')} | Candidates: ${targets.length}`,
+    `Syndication mode: ${DRY_RUN ? 'DRY RUN' : 'LIVE'} | X thread: ${X_THREAD} | Platforms: ${PLATFORMS.join(', ')} | Candidates: ${targets.length}`,
   );
 
   let stateChanged = false;
@@ -515,8 +585,9 @@ async function main() {
             ...(state[post.key] || {}),
             [platform]: {
               id: result.id,
+              ...(result.replyIds?.length ? { replyIds: result.replyIds } : {}),
               postedAt: new Date().toISOString(),
-              url: post.url,
+              url: appendUtm(post.url, platform),
             },
           };
           stateChanged = true;

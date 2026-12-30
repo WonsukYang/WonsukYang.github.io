@@ -1,0 +1,54 @@
+---
+import type { Locale } from '@/config/site';
+import { getPostPath, type BlogEntry } from '@/lib/posts';
+
+interface Props {
+  currentPost: BlogEntry;
+  candidates: BlogEntry[];
+  locale: Locale;
+}
+
+const { currentPost, candidates, locale } = Astro.props;
+const currentTags = new Set(currentPost.data.tags.map((t) => t.toLowerCase()));
+
+const scored = candidates
+  .filter((p) => p.id !== currentPost.id && p.data.lang === locale)
+  .map((post) => {
+    const sharedTags = post.data.tags.filter((t) =>
+      currentTags.has(t.toLowerCase()),
+    ).length;
+    return { post, sharedTags };
+  })
+  .sort(
+    (a, b) =>
+      b.sharedTags - a.sharedTags ||
+      b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf(),
+  )
+  .slice(0, 3);
+
+const heading = locale === 'ko' ? '관련 글' : 'Related Posts';
+---
+
+{
+  scored.length > 0 && (
+    <section class="related-section" aria-labelledby="related-heading">
+      <h2 id="related-heading" class="related-heading">
+        {heading}
+      </h2>
+      <div class="post-list">
+        {scored.map(({ post }) => (
+          <a class="post-card" href={getPostPath(post)}>
+            <time class="post-card-date" datetime={post.data.pubDate.toISOString()}>
+              {post.data.pubDate.toISOString().slice(0, 10)}
+            </time>
+            <div class="post-card-main">
+              <h3 class="post-card-title">{post.data.title}</h3>
+              <p class="post-card-desc">{post.data.description}</p>
+            </div>
+            <span class="post-card-aside" aria-hidden="true">↗</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  )
+}

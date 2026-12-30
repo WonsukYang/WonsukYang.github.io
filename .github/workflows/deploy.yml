@@ -79,6 +79,31 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download Pages artifact for sitemap
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: ./dist-pages
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Ping IndexNow (Bing / ChatGPT Search / Yandex)
+        continue-on-error: true
+        env:
+          SITE_URL: https://wonsukyang.github.io
+          SITEMAP_PATH: ./dist-pages/sitemap-0.xml
+        run: |
+          if [ ! -f "$SITEMAP_PATH" ] && [ -f ./dist-pages/artifact.tar ]; then
+            tar -xf ./dist-pages/artifact.tar -C ./dist-pages
+          fi
+          node scripts/indexnow.mjs

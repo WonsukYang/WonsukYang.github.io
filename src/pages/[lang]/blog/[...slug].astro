@@ -4,6 +4,7 @@ import { render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import TableOfContents from '@/components/TableOfContents.astro';
 import PangramBadge from '@/components/PangramBadge.astro';
+import RelatedPosts from '@/components/RelatedPosts.astro';
 import { SITE } from '@/config/site';
 import { formatDate, UI_TEXT } from '@/i18n/ui';
 import {
@@ -37,6 +38,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
         translation,
         newerPost,
         olderPost,
+        sameLangPosts,
       },
     };
   });
@@ -47,15 +49,18 @@ interface Props {
   translation?: BlogEntry;
   newerPost?: BlogEntry;
   olderPost?: BlogEntry;
+  sameLangPosts: BlogEntry[];
 }
 
-const { post, translation, newerPost, olderPost } = Astro.props;
+const { post, translation, newerPost, olderPost, sameLangPosts } = Astro.props;
 const locale = post.data.lang;
 const t = UI_TEXT[locale];
 const { Content, headings } = await render(post);
 const readingTime = estimateReadingTime(post.body, locale);
 
 const canonicalUrl = post.data.canonicalUrl ?? new URL(getPostPath(post), SITE.url).href;
+const generatedOgImage = `/og/${locale}/${getPostSlug(post)}.png`;
+const ogImage = post.data.ogImage ?? generatedOgImage;
 const markdownPath = getPostMarkdownPath(post);
 const markdownUrl = new URL(markdownPath, SITE.url).href;
 
@@ -98,7 +103,7 @@ const linkedinShareHref = `https://www.linkedin.com/sharing/share-offsite/?url=$
   description={post.data.description}
   locale={locale}
   canonicalUrl={canonicalUrl}
-  ogImage={post.data.ogImage}
+  ogImage={ogImage}
   ogType="article"
   pubDate={post.data.pubDate}
   updatedDate={post.data.updatedDate}
@@ -265,6 +270,12 @@ const linkedinShareHref = `https://www.linkedin.com/sharing/share-offsite/?url=$
           )}
         </nav>
       )}
+
+      <RelatedPosts
+        currentPost={post}
+        candidates={sameLangPosts}
+        locale={locale}
+      />
     </article>
 
     <aside class="article-rail">

@@ -5,8 +5,9 @@ Bilingual (**English + Korean**) technical blog built with **Astro**, deployed t
 - **Analytics**: Google Analytics 4 (GA4) + cookie-free Cloudflare Web Analytics
 - **SEO**: `hreflang` (`en`, `ko`, `x-default`), canonical URLs, localized RSS, XML sitemap, Open Graph / Twitter Cards, Google / Naver / Bing verification meta tags
 - **AO (AI / Answer / Agent Optimization)**: `/llms.txt`, `/llms-full.txt`, raw Markdown per post (`/en/blog/<slug>.md`, `/ko/blog/<slug>.md`), `BlogPosting` + `FAQPage` + `Person` + `BreadcrumbList` JSON-LD, explicit AI crawler rules in `/robots.txt`
-- **Social Syndication**: GitHub Action ([.github/workflows/syndicate.yml](.github/workflows/syndicate.yml)) to cross-post to **X**, **Threads**, and **LinkedIn**
+- **Social Syndication**: GitHub Action ([.github/workflows/syndicate.yml](.github/workflows/syndicate.yml)) to cross-post to **X** (link-in-reply thread mode + UTM), **Threads**, and **LinkedIn**
 - **Human-Written Verification**: Pangram verification badge rendered after every article, backed by [scripts/verify-pangram.mjs](scripts/verify-pangram.mjs) and [.github/workflows/pangram-verify.yml](.github/workflows/pangram-verify.yml)
+- **Dynamic OG & Indexing**: Build-time per-post 1200×630 EN/KO OG images (`/og/<lang>/<slug>.png` via `satori` + `@resvg/resvg-js`), Related Posts matching by tags, citation meta tags, and automatic **IndexNow** pings ([scripts/indexnow.mjs](scripts/indexnow.mjs)) on deploy
 
 ---
 
