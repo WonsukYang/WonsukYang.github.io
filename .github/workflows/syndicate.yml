@@ -32,6 +32,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: syndicate-social
@@ -74,15 +75,26 @@ jobs:
           LINKEDIN_API_VERSION: ${{ vars.LINKEDIN_API_VERSION }}
         run: node scripts/syndicate.mjs
 
-      - name: Commit updated syndication state
+      - name: Open PR for updated syndication state
         if: github.event_name != 'workflow_dispatch' || inputs.dry_run == false
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if ! git diff --quiet .github/syndicated.json; then
+            BRANCH="bot/syndication-state"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B "$BRANCH"
             git add .github/syndicated.json
-            git commit -m "chore: record syndicated social posts [skip ci]"
-            git push origin main
+            git commit -m "chore: record syndicated social posts"
+            git push --force-with-lease origin "$BRANCH"
+            if ! gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
+              gh pr create \
+                --base main \
+                --head "$BRANCH" \
+                --title "chore: record syndicated social posts" \
+                --body "Automated update to \`.github/syndicated.json\` to prevent duplicate cross-posts."
+            fi
           else
             echo "No syndication state changes to commit."
           fi

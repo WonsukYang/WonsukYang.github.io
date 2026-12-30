@@ -7,15 +7,19 @@ on:
     paths-ignore:
       - '.github/syndicated.json'
       - 'README.md'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
   pages: write
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -40,6 +44,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Verify human authorship (Pangram)
+        if: github.event_name != 'pull_request'
         continue-on-error: true
         env:
           PANGRAM_API_KEY: ${{ secrets.PANGRAM_API_KEY }}
@@ -55,24 +60,38 @@ jobs:
           PUBLIC_BING_SITE_VERIFICATION: ${{ vars.PUBLIC_BING_SITE_VERIFICATION }}
         run: pnpm build
 
-      - name: Commit cached Pangram verifications
+      - name: Open PR for cached Pangram verifications
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if ! git diff --quiet src/data/pangram-verifications.json; then
+            BRANCH="bot/pangram-cache"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B "$BRANCH"
             git add src/data/pangram-verifications.json
-            git commit -m "chore: cache Pangram authorship verifications [skip ci]"
-            git push origin main
+            git commit -m "chore: cache Pangram authorship verifications"
+            git push --force-with-lease origin "$BRANCH"
+            if ! gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
+              gh pr create \
+                --base main \
+                --head "$BRANCH" \
+                --title "chore: cache Pangram authorship verifications" \
+                --body "Automated update to \`src/data/pangram-verifications.json\` after verifying published articles with Pangram."
+            fi
           else
             echo "No Pangram verification changes to commit."
           fi
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

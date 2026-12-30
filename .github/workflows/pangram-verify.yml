@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: pangram-verify
@@ -49,15 +50,26 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: node scripts/verify-pangram.mjs
 
-      - name: Commit updated verification records
+      - name: Open PR for updated verification records
         if: inputs.dry_run == false
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if ! git diff --quiet src/data/pangram-verifications.json; then
+            BRANCH="bot/pangram-cache"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B "$BRANCH"
             git add src/data/pangram-verifications.json
-            git commit -m "chore: update Pangram authorship verifications [skip ci]"
-            git push origin main
+            git commit -m "chore: update Pangram authorship verifications"
+            git push --force-with-lease origin "$BRANCH"
+            if ! gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
+              gh pr create \
+                --base main \
+                --head "$BRANCH" \
+                --title "chore: update Pangram authorship verifications" \
+                --body "Automated update to \`src/data/pangram-verifications.json\` after verifying published articles with Pangram."
+            fi
           else
             echo "No Pangram verification changes to commit."
           fi
