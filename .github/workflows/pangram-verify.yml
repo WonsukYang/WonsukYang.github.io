@@ -1,0 +1,63 @@
+name: Verify Human Authorship (Pangram)
+
+on:
+  workflow_dispatch:
+    inputs:
+      post:
+        description: 'Optional post key (e.g. en/hello-world). Blank = all published posts.'
+        required: false
+        default: ''
+        type: string
+      force:
+        description: 'Re-check even if content hash matches cached result'
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: 'Dry run (log posts without calling Pangram API)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pangram-verify
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Pangram verification
+        env:
+          PANGRAM_API_KEY: ${{ secrets.PANGRAM_API_KEY }}
+          PANGRAM_MODEL: ${{ vars.PANGRAM_MODEL || 'pangram-4' }}
+          TARGET_POST: ${{ inputs.post || '' }}
+          FORCE_RECHECK: ${{ inputs.force || 'false' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: node scripts/verify-pangram.mjs
+
+      - name: Commit updated verification records
+        if: inputs.dry_run == false
+        run: |
+          if ! git diff --quiet src/data/pangram-verifications.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/data/pangram-verifications.json
+            git commit -m "chore: update Pangram authorship verifications [skip ci]"
+            git push origin main
+          else
+            echo "No Pangram verification changes to commit."
+          fi

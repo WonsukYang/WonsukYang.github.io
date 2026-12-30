@@ -1,0 +1,88 @@
+name: Syndicate to X, Threads, and LinkedIn
+
+on:
+  # Automatically runs after GitHub Pages finishes deploying so links are live.
+  # Only posts articles with `draft: false` and `syndicate: true` that haven't been posted yet.
+  workflow_run:
+    workflows:
+      - Deploy to GitHub Pages
+    types:
+      - completed
+    branches:
+      - main
+
+  # Manual trigger for dry-runs or syndicating a specific post.
+  workflow_dispatch:
+    inputs:
+      post:
+        description: 'Optional post path or key (e.g. en/hello-world). Blank = all eligible posts.'
+        required: false
+        default: ''
+        type: string
+      platforms:
+        description: 'Comma-separated platforms: x,threads,linkedin'
+        required: false
+        default: 'x,threads,linkedin'
+        type: string
+      dry_run:
+        description: 'Dry run (log payloads without posting)'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: syndicate-social
+  cancel-in-progress: false
+
+jobs:
+  syndicate:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run syndication script
+        env:
+          SITE_URL: https://wonsukyang.github.io
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          PLATFORMS: ${{ github.event_name == 'workflow_dispatch' && inputs.platforms || 'x,threads,linkedin' }}
+          TARGET_POST: ${{ github.event_name == 'workflow_dispatch' && inputs.post || '' }}
+          # X (Twitter) API v2 — OAuth 1.0a User Context (Read and Write)
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          # Meta Threads API
+          THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          # LinkedIn REST Posts API
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_PERSON_URN: ${{ secrets.LINKEDIN_PERSON_URN }}
+          LINKEDIN_API_VERSION: ${{ vars.LINKEDIN_API_VERSION }}
+        run: node scripts/syndicate.mjs
+
+      - name: Commit updated syndication state
+        if: github.event_name != 'workflow_dispatch' || inputs.dry_run == false
+        run: |
+          if ! git diff --quiet .github/syndicated.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/syndicated.json
+            git commit -m "chore: record syndicated social posts [skip ci]"
+            git push origin main
+          else
+            echo "No syndication state changes to commit."
+          fi

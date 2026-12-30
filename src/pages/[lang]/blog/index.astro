@@ -1,0 +1,63 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+import { SITE, type Locale } from '@/config/site';
+import { UI_TEXT } from '@/i18n/ui';
+import { getPublishedPosts, getTagCounts, slugifyTag } from '@/lib/posts';
+import { buildBreadcrumbSchema } from '@/lib/seo';
+
+export const getStaticPaths: GetStaticPaths = () => [
+  { params: { lang: 'en' } },
+  { params: { lang: 'ko' } },
+];
+
+const locale = (Astro.params.lang === 'ko' ? 'ko' : 'en') as Locale;
+const t = UI_TEXT[locale];
+const posts = await getPublishedPosts(locale);
+const tags = getTagCounts(posts);
+
+const enUrl = new URL('/en/blog/', SITE.url).href;
+const koUrl = new URL('/ko/blog/', SITE.url).href;
+const breadcrumbs = buildBreadcrumbSchema([
+  { name: t.nav.home, url: new URL(`/${locale}/`, SITE.url).href },
+  { name: t.nav.blog, url: new URL(`/${locale}/blog/`, SITE.url).href },
+]);
+---
+
+<BaseLayout
+  title={`${t.blog.title} — ${SITE.name}`}
+  description={t.blog.description}
+  locale={locale}
+  hreflangs={[
+    { lang: 'en', href: enUrl },
+    { lang: 'ko', href: koUrl },
+    { lang: 'x-default', href: enUrl },
+  ]}
+  jsonLd={breadcrumbs}
+>
+  <header class="page-header">
+    <h1>{t.blog.title}</h1>
+    <p>{t.blog.description} · {t.blog.postsCount(posts.length)}</p>
+    {tags.length > 0 && (
+      <div class="tag-row">
+        <a class="tag-chip active" href={`/${locale}/blog/`}>{t.blog.allTags}</a>
+        {tags.map(({ tag, count }) => (
+          <a class="tag-chip" href={`/${locale}/tags/${slugifyTag(tag)}/`}>
+            #{tag} ({count})
+          </a>
+        ))}
+      </div>
+    )}
+  </header>
+
+  {posts.length > 0 ? (
+    <div class="post-list">
+      {posts.map((post) => (
+        <PostCard post={post} />
+      ))}
+    </div>
+  ) : (
+    <p>{t.home.empty}</p>
+  )}
+</BaseLayout>

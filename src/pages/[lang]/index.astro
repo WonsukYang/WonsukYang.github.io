@@ -1,0 +1,73 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+import { SITE, type Locale } from '@/config/site';
+import { UI_TEXT } from '@/i18n/ui';
+import { getPublishedPosts, getTagCounts, slugifyTag } from '@/lib/posts';
+import { buildWebSiteSchema } from '@/lib/seo';
+
+export const getStaticPaths: GetStaticPaths = () => [
+  { params: { lang: 'en' } },
+  { params: { lang: 'ko' } },
+];
+
+const locale = (Astro.params.lang === 'ko' ? 'ko' : 'en') as Locale;
+const t = UI_TEXT[locale];
+const posts = await getPublishedPosts(locale);
+const recentPosts = posts.slice(0, 6);
+const tags = getTagCounts(posts);
+
+const enUrl = new URL('/en/', SITE.url).href;
+const koUrl = new URL('/ko/', SITE.url).href;
+---
+
+<BaseLayout
+  title={SITE.title[locale]}
+  description={SITE.description[locale]}
+  locale={locale}
+  hreflangs={[
+    { lang: 'en', href: enUrl },
+    { lang: 'ko', href: koUrl },
+    { lang: 'x-default', href: enUrl },
+  ]}
+  jsonLd={buildWebSiteSchema(locale)}
+>
+  <section class="hero">
+    <p class="eyebrow">{t.home.eyebrow}</p>
+    <h1>{t.home.heading}</h1>
+    <p class="hero-sub">{t.home.subheading}</p>
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <h2 class="section-title">{t.home.recentPosts}</h2>
+      <a class="section-link" href={`/${locale}/blog/`}>{t.home.viewAll}</a>
+    </div>
+
+    {recentPosts.length > 0 ? (
+      <div class="post-list">
+        {recentPosts.map((post) => (
+          <PostCard post={post} />
+        ))}
+      </div>
+    ) : (
+      <p>{t.home.empty}</p>
+    )}
+  </section>
+
+  {tags.length > 0 && (
+    <section class="section">
+      <div class="section-header">
+        <h2 class="section-title">{t.home.topics}</h2>
+      </div>
+      <div class="tag-row">
+        {tags.map(({ tag, count }) => (
+          <a class="tag-chip" href={`/${locale}/tags/${slugifyTag(tag)}/`}>
+            #{tag} <span>({count})</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+</BaseLayout>

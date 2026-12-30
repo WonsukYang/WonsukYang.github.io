@@ -1,0 +1,24 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE } from '@/config/site';
+---
+
+<BaseLayout
+  title={`404 — ${SITE.name}`}
+  description="The page you were looking for could not be found."
+  locale="en"
+  noindex={true}
+>
+  <section class="page-header">
+    <p class="eyebrow">404</p>
+    <h1>Page not found</h1>
+    <p>찾으시는 페이지가 존재하지 않습니다.</p>
+  </section>
+
+  <div class="tag-row">
+    <a class="tag-chip" href="/en/">← English Home</a>
+    <a class="tag-chip" href="/ko/">← 한국어 홈</a>
+    <a class="tag-chip" href="/en/blog/">All Posts (EN)</a>
+    <a class="tag-chip" href="/ko/blog/">전체 글 (KO)</a>
+  </div>
+</BaseLayout>

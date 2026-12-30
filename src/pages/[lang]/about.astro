@@ -1,0 +1,84 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SITE, type Locale } from '@/config/site';
+import { UI_TEXT } from '@/i18n/ui';
+import { buildPersonSchema } from '@/lib/seo';
+
+export const getStaticPaths: GetStaticPaths = () => [
+  { params: { lang: 'en' } },
+  { params: { lang: 'ko' } },
+];
+
+const locale = (Astro.params.lang === 'ko' ? 'ko' : 'en') as Locale;
+const t = UI_TEXT[locale];
+
+const enUrl = new URL('/en/about/', SITE.url).href;
+const koUrl = new URL('/ko/about/', SITE.url).href;
+const personSchema = {
+  '@context': 'https://schema.org',
+  ...buildPersonSchema(),
+};
+---
+
+<BaseLayout
+  title={`${t.about.title} — ${SITE.name}`}
+  description={t.about.description}
+  locale={locale}
+  hreflangs={[
+    { lang: 'en', href: enUrl },
+    { lang: 'ko', href: koUrl },
+    { lang: 'x-default', href: enUrl },
+  ]}
+  jsonLd={personSchema}
+>
+  <header class="page-header">
+    <p class="eyebrow">{t.about.title}</p>
+    <h1>{t.about.heading}</h1>
+    <p>{SITE.author.location}</p>
+  </header>
+
+  <div class="prose">
+    {t.about.paragraphs.map((p) => (
+      <p>{p}</p>
+    ))}
+
+    <h2>{t.about.linksTitle}</h2>
+    <ul>
+      <li>
+        <a href={SITE.author.github} target="_blank" rel="noopener noreferrer">
+          GitHub (@WonsukYang)
+        </a>
+      </li>
+      {SITE.author.xUrl && (
+        <li>
+          <a href={SITE.author.xUrl} target="_blank" rel="noopener noreferrer">X</a>
+        </li>
+      )}
+      {SITE.author.threadsUrl && (
+        <li>
+          <a href={SITE.author.threadsUrl} target="_blank" rel="noopener noreferrer">
+            Threads
+          </a>
+        </li>
+      )}
+      {SITE.author.linkedinUrl && (
+        <li>
+          <a href={SITE.author.linkedinUrl} target="_blank" rel="noopener noreferrer">
+            LinkedIn
+          </a>
+        </li>
+      )}
+    </ul>
+
+    <h2>{t.about.siteMetaTitle}</h2>
+    <ul>
+      <li><a href="/en/rss.xml">English RSS (/en/rss.xml)</a></li>
+      <li><a href="/ko/rss.xml">Korean RSS (/ko/rss.xml)</a></li>
+      <li><a href="/sitemap-index.xml">Sitemap (/sitemap-index.xml)</a></li>
+      <li><a href="/llms.txt">llms.txt (AI index)</a></li>
+      <li><a href="/llms-full.txt">llms-full.txt (full Markdown corpus)</a></li>
+      <li><a href="/robots.txt">robots.txt</a></li>
+    </ul>
+  </div>
+</BaseLayout>

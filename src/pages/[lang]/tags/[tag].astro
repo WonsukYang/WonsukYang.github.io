@@ -1,0 +1,61 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PostCard from '@/components/PostCard.astro';
+import { SITE, type Locale } from '@/config/site';
+import { UI_TEXT } from '@/i18n/ui';
+import { getPublishedPosts, slugifyTag, type BlogEntry } from '@/lib/posts';
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const paths = [];
+  for (const locale of ['en', 'ko'] as const) {
+    const posts = await getPublishedPosts(locale);
+    const tagMap = new Map<string, { label: string; posts: BlogEntry[] }>();
+    for (const post of posts) {
+      for (const tag of post.data.tags) {
+        const slug = slugifyTag(tag);
+        const existing = tagMap.get(slug);
+        if (existing) {
+          existing.posts.push(post);
+        } else {
+          tagMap.set(slug, { label: tag, posts: [post] });
+        }
+      }
+    }
+    for (const [slug, info] of tagMap.entries()) {
+      paths.push({
+        params: { lang: locale, tag: slug },
+        props: { label: info.label, posts: info.posts },
+      });
+    }
+  }
+  return paths;
+};
+
+interface Props {
+  label: string;
+  posts: BlogEntry[];
+}
+
+const locale = (Astro.params.lang === 'ko' ? 'ko' : 'en') as Locale;
+const { label, posts } = Astro.props;
+const t = UI_TEXT[locale];
+---
+
+<BaseLayout
+  title={`${t.tags.title(label)} — ${SITE.name}`}
+  description={`${t.tags.title(label)} — ${SITE.name}`}
+  locale={locale}
+>
+  <header class="page-header">
+    <p class="eyebrow"><a href={`/${locale}/blog/`}>{t.tags.backToBlog}</a></p>
+    <h1>#{label}</h1>
+    <p>{t.blog.postsCount(posts.length)}</p>
+  </header>
+
+  <div class="post-list">
+    {posts.map((post) => (
+      <PostCard post={post} />
+    ))}
+  </div>
+</BaseLayout>

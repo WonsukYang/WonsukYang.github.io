@@ -1,0 +1,178 @@
+---
+import { SITE, type Locale } from '@/config/site';
+import { OG_LOCALES } from '@/i18n/ui';
+import Analytics from '@/components/Analytics.astro';
+import 'katex/dist/katex.min.css';
+import '@/styles/global.css';
+
+interface HreflangLink {
+  lang: 'en' | 'ko' | 'x-default';
+  href: string;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  locale: Locale;
+  canonicalUrl?: string;
+  ogImage?: string;
+  ogType?: 'website' | 'article';
+  pubDate?: Date;
+  updatedDate?: Date;
+  tags?: string[];
+  hreflangs?: HreflangLink[];
+  markdownUrl?: string;
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description,
+  locale,
+  canonicalUrl,
+  ogImage = SITE.ogImage,
+  ogType = 'website',
+  pubDate,
+  updatedDate,
+  tags = [],
+  hreflangs = [],
+  markdownUrl,
+  jsonLd,
+  noindex = false,
+} = Astro.props;
+
+const canonical = canonicalUrl ?? new URL(Astro.url.pathname, SITE.url).href;
+const resolvedOgImage = new URL(ogImage, SITE.url).href;
+const alternateLocale: Locale = locale === 'en' ? 'ko' : 'en';
+const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="generator" content={Astro.generator} />
+
+<title>{title}</title>
+<meta name="description" content={description} />
+<meta name="author" content={SITE.author.name} />
+<link rel="canonical" href={canonical} />
+
+{noindex ? (
+  <meta name="robots" content="noindex, nofollow" />
+) : (
+  <meta
+    name="robots"
+    content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+  />
+)}
+
+<!-- Search Engine Verification -->
+{SITE.verification.google && (
+  <meta name="google-site-verification" content={SITE.verification.google} />
+)}
+{SITE.verification.naver && (
+  <meta name="naver-site-verification" content={SITE.verification.naver} />
+)}
+{SITE.verification.bing && (
+  <meta name="msvalidate.01" content={SITE.verification.bing} />
+)}
+
+<!-- Bilingual hreflang -->
+{hreflangs.map((item) => (
+  <link rel="alternate" hreflang={item.lang} href={item.href} />
+))}
+
+<!-- RSS & AO / Machine-Readable Discovery -->
+<link
+  rel="alternate"
+  type="application/rss+xml"
+  title={`${SITE.name} (English RSS)`}
+  href={new URL('/en/rss.xml', SITE.url).href}
+/>
+<link
+  rel="alternate"
+  type="application/rss+xml"
+  title={`${SITE.name} (한국어 RSS)`}
+  href={new URL('/ko/rss.xml', SITE.url).href}
+/>
+<link
+  rel="sitemap"
+  type="application/xml"
+  href={new URL('/sitemap-index.xml', SITE.url).href}
+/>
+<link
+  rel="alternate"
+  type="text/plain"
+  title="llms.txt"
+  href={new URL('/llms.txt', SITE.url).href}
+/>
+{markdownUrl && (
+  <link
+    rel="alternate"
+    type="text/markdown"
+    title={`${title} (Markdown)`}
+    href={markdownUrl}
+  />
+)}
+
+<!-- Open Graph -->
+<meta property="og:site_name" content={SITE.name} />
+<meta property="og:type" content={ogType} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta property="og:image" content={resolvedOgImage} />
+<meta property="og:image:alt" content={title} />
+<meta property="og:locale" content={OG_LOCALES[locale]} />
+<meta property="og:locale:alternate" content={OG_LOCALES[alternateLocale]} />
+{ogType === 'article' && pubDate && (
+  <meta property="article:published_time" content={pubDate.toISOString()} />
+)}
+{ogType === 'article' && (updatedDate ?? pubDate) && (
+  <meta
+    property="article:modified_time"
+    content={(updatedDate ?? pubDate)!.toISOString()}
+  />
+)}
+{ogType === 'article' && <meta property="article:author" content={SITE.author.name} />}
+{ogType === 'article' && tags.map((tag) => <meta property="article:tag" content={tag} />)}
+
+<!-- Twitter / X Card -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={resolvedOgImage} />
+{SITE.author.xHandle && <meta name="twitter:site" content={SITE.author.xHandle} />}
+{SITE.author.xHandle && <meta name="twitter:creator" content={SITE.author.xHandle} />}
+
+<!-- Favicon & Theme Color -->
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+
+<!-- Fonts (Inter + Pretendard Variable for crisp EN/KO typography) -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+/>
+
+<!-- Prevent flash of wrong theme -->
+<script is:inline>
+  (() => {
+    const stored = localStorage.getItem('theme');
+    const preferred = window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
+    const theme = stored === 'light' || stored === 'dark' ? stored : preferred;
+    document.documentElement.dataset.theme = theme;
+  })();
+</script>
+
+<!-- Structured Data (JSON-LD) -->
+{jsonLdList.map((schema) => (
+  <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+))}
+
+<!-- Analytics (GA4 + Cloudflare Web Analytics) -->
+<Analytics />

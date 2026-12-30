@@ -1,0 +1,33 @@
+---
+import { SITE } from '@/config/site';
+import { buildWebSiteSchema } from '@/lib/seo';
+
+const enUrl = new URL('/en/', SITE.url).href;
+const koUrl = new URL('/ko/', SITE.url).href;
+const jsonLd = buildWebSiteSchema('en');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{SITE.title.en}</title>
+    <meta name="description" content={SITE.description.en} />
+    <link rel="canonical" href={enUrl} />
+    <link rel="alternate" hreflang="en" href={enUrl} />
+    <link rel="alternate" hreflang="ko" href={koUrl} />
+    <link rel="alternate" hreflang="x-default" href={enUrl} />
+    <meta http-equiv="refresh" content="0;url=/en/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 3rem 1.5rem; max-width: 600px; margin: 0 auto;">
+    <h1>{SITE.name}</h1>
+    <p>Redirecting to the blog…</p>
+    <ul>
+      <li><a href="/en/">English (/en/)</a></li>
+      <li><a href="/ko/">한국어 (/ko/)</a></li>
+    </ul>
+  </body>
+</html>

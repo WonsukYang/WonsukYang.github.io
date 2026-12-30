@@ -1,0 +1,33 @@
+---
+import { formatDate, UI_TEXT } from '@/i18n/ui';
+import { estimateReadingTime, getPostPath, type BlogEntry } from '@/lib/posts';
+
+interface Props {
+  post: BlogEntry;
+}
+
+const { post } = Astro.props;
+const locale = post.data.lang;
+const t = UI_TEXT[locale];
+const readingTime = estimateReadingTime(post.body, locale);
+const href = getPostPath(post);
+---
+
+<a class="post-card" href={href}>
+  <div class="post-meta">
+    <time datetime={post.data.pubDate.toISOString()}>
+      {formatDate(post.data.pubDate, locale)}
+    </time>
+    <span aria-hidden="true">·</span>
+    <span>{t.blog.readingTime(readingTime)}</span>
+  </div>
+  <h3 class="post-card-title">{post.data.title}</h3>
+  <p class="post-card-desc">{post.data.description}</p>
+  {post.data.tags.length > 0 && (
+    <div class="tag-row">
+      {post.data.tags.map((tag) => (
+        <span class="tag-chip">#{tag}</span>
+      ))}
+    </div>
+  )}
+</a>

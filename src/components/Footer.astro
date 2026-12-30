@@ -1,0 +1,38 @@
+---
+import { SITE, type Locale } from '@/config/site';
+import { UI_TEXT } from '@/i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = UI_TEXT[locale];
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span>© {year} {SITE.author.name}. {t.footer.rights}</span>
+    <div class="footer-links">
+      <a href={SITE.author.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+      {SITE.author.xUrl && (
+        <a href={SITE.author.xUrl} target="_blank" rel="noopener noreferrer">X</a>
+      )}
+      {SITE.author.threadsUrl && (
+        <a href={SITE.author.threadsUrl} target="_blank" rel="noopener noreferrer">
+          Threads
+        </a>
+      )}
+      {SITE.author.linkedinUrl && (
+        <a href={SITE.author.linkedinUrl} target="_blank" rel="noopener noreferrer">
+          LinkedIn
+        </a>
+      )}
+      <a href={`/${locale}/rss.xml`}>{t.footer.rss}</a>
+      <a href="/sitemap-index.xml">{t.footer.sitemap}</a>
+      <a href="/llms.txt">{t.footer.llms}</a>
+      <a href="/llms-full.txt">{t.footer.llmsFull}</a>
+    </div>
+  </div>
+</footer>

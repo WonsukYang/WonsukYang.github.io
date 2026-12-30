@@ -1,0 +1,85 @@
+---
+import { SITE, type Locale } from '@/config/site';
+import { getOtherLocale, LOCALE_LABELS, UI_TEXT } from '@/i18n/ui';
+
+interface Props {
+  locale: Locale;
+  switchLangPath?: string;
+}
+
+const { locale, switchLangPath } = Astro.props;
+const t = UI_TEXT[locale];
+const otherLocale = getOtherLocale(locale);
+const pathname = Astro.url.pathname;
+
+const navItems = [
+  { href: `/${locale}/`, label: t.nav.home, exact: true },
+  { href: `/${locale}/blog/`, label: t.nav.blog, exact: false },
+  { href: `/${locale}/about/`, label: t.nav.about, exact: true },
+];
+
+const targetSwitchPath =
+  switchLangPath ??
+  (pathname.startsWith(`/${locale}/`)
+    ? pathname.replace(`/${locale}/`, `/${otherLocale}/`)
+    : `/${otherLocale}/`);
+---
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="site-brand" href={`/${locale}/`}>
+      <span class="brand-mark" aria-hidden="true">WY</span>
+      <span>{SITE.name}</span>
+    </a>
+
+    <div class="header-controls">
+      <nav class="nav-links" aria-label={t.a11y.mainNav}>
+        {navItems.map((item) => {
+          const isActive = item.exact
+            ? pathname === item.href
+            : pathname.startsWith(item.href);
+          return (
+            <a
+              class="nav-link"
+              href={item.href}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          );
+        })}
+      </nav>
+
+      <a
+        class="lang-switch"
+        href={targetSwitchPath}
+        hreflang={otherLocale}
+        aria-label={t.a11y.switchLanguage}
+      >
+        {LOCALE_LABELS[otherLocale]}
+      </a>
+
+      <button
+        type="button"
+        class="icon-btn"
+        id="theme-toggle"
+        aria-label={t.a11y.toggleTheme}
+        title={t.a11y.toggleTheme}
+      >
+        <span class="theme-icon-light" aria-hidden="true">☾</span>
+        <span class="theme-icon-dark" aria-hidden="true">☀</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<script is:inline>
+  const btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('theme', next);
+    });
+  }
+</script>

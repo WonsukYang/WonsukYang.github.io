@@ -1,0 +1,271 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import TableOfContents from '@/components/TableOfContents.astro';
+import PangramBadge from '@/components/PangramBadge.astro';
+import { SITE } from '@/config/site';
+import { formatDate, UI_TEXT } from '@/i18n/ui';
+import {
+  estimateReadingTime,
+  findTranslation,
+  getPostMarkdownPath,
+  getPostPath,
+  getPostSlug,
+  getPublishedPosts,
+  slugifyTag,
+  type BlogEntry,
+} from '@/lib/posts';
+import { buildBlogPostingSchema } from '@/lib/seo';
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const allPosts = await getPublishedPosts();
+  return allPosts.map((post) => {
+    const sameLangPosts = allPosts.filter((p) => p.data.lang === post.data.lang);
+    const idx = sameLangPosts.findIndex((p) => p.id === post.id);
+    const newerPost = idx > 0 ? sameLangPosts[idx - 1] : undefined;
+    const olderPost = idx < sameLangPosts.length - 1 ? sameLangPosts[idx + 1] : undefined;
+    const translation = findTranslation(post, allPosts);
+
+    return {
+      params: {
+        lang: post.data.lang,
+        slug: getPostSlug(post),
+      },
+      props: {
+        post,
+        translation,
+        newerPost,
+        olderPost,
+      },
+    };
+  });
+};
+
+interface Props {
+  post: BlogEntry;
+  translation?: BlogEntry;
+  newerPost?: BlogEntry;
+  olderPost?: BlogEntry;
+}
+
+const { post, translation, newerPost, olderPost } = Astro.props;
+const locale = post.data.lang;
+const t = UI_TEXT[locale];
+const { Content, headings } = await render(post);
+const readingTime = estimateReadingTime(post.body, locale);
+
+const canonicalUrl = post.data.canonicalUrl ?? new URL(getPostPath(post), SITE.url).href;
+const markdownPath = getPostMarkdownPath(post);
+const markdownUrl = new URL(markdownPath, SITE.url).href;
+
+const hreflangs: Array<{ lang: 'en' | 'ko' | 'x-default'; href: string }> = [
+  { lang: locale, href: canonicalUrl },
+];
+if (translation) {
+  hreflangs.push({
+    lang: translation.data.lang,
+    href: new URL(getPostPath(translation), SITE.url).href,
+  });
+}
+hreflangs.push({
+  lang: 'x-default',
+  href:
+    locale === 'en'
+      ? canonicalUrl
+      : translation
+        ? new URL(getPostPath(translation), SITE.url).href
+        : canonicalUrl,
+});
+
+const breadcrumbs = [
+  { name: t.nav.home, url: new URL(`/${locale}/`, SITE.url).href },
+  { name: t.nav.blog, url: new URL(`/${locale}/blog/`, SITE.url).href },
+  { name: post.data.title, url: canonicalUrl },
+];
+
+const jsonLd = buildBlogPostingSchema(post, readingTime, breadcrumbs);
+
+const shareText = encodeURIComponent(post.data.title);
+const shareUrl = encodeURIComponent(canonicalUrl);
+const xShareHref = `https://x.com/intent/tweet?text=${shareText}&url=${shareUrl}`;
+const threadsShareHref = `https://www.threads.net/intent/post?text=${encodeURIComponent(`${post.data.title}\n${canonicalUrl}`)}`;
+const linkedinShareHref = `https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`;
+---
+
+<BaseLayout
+  title={`${post.data.title} — ${SITE.name}`}
+  description={post.data.description}
+  locale={locale}
+  canonicalUrl={canonicalUrl}
+  ogImage={post.data.ogImage}
+  ogType="article"
+  pubDate={post.data.pubDate}
+  updatedDate={post.data.updatedDate}
+  tags={post.data.tags}
+  hreflangs={hreflangs}
+  switchLangPath={translation ? getPostPath(translation) : undefined}
+  markdownUrl={markdownUrl}
+  jsonLd={jsonLd}
+>
+  <article>
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href={`/${locale}/`}>{t.nav.home}</a>
+      <span aria-hidden="true">/</span>
+      <a href={`/${locale}/blog/`}>{t.nav.blog}</a>
+      <span aria-hidden="true">/</span>
+      <span>{post.data.title}</span>
+    </nav>
+
+    <header class="article-header">
+      <div class="post-meta">
+        <time datetime={post.data.pubDate.toISOString()}>
+          {t.blog.published}: {formatDate(post.data.pubDate, locale)}
+        </time>
+        {post.data.updatedDate && (
+          <>
+            <span aria-hidden="true">·</span>
+            <time datetime={post.data.updatedDate.toISOString()}>
+              {t.blog.updated}: {formatDate(post.data.updatedDate, locale)}
+            </time>
+          </>
+        )}
+        <span aria-hidden="true">·</span>
+        <span>{t.blog.readingTime(readingTime)}</span>
+      </div>
+
+      <h1>{post.data.title}</h1>
+      <p class="article-desc">{post.data.description}</p>
+
+      {post.data.tags.length > 0 && (
+        <div class="tag-row">
+          {post.data.tags.map((tag) => (
+            <a class="tag-chip" href={`/${locale}/tags/${slugifyTag(tag)}/`}>
+              #{tag}
+            </a>
+          ))}
+        </div>
+      )}
+
+      <div class="article-actions">
+        {translation && (
+          <a
+            class="alt-lang-pill"
+            href={getPostPath(translation)}
+            hreflang={translation.data.lang}
+          >
+            {t.blog.readInOtherLang} →
+          </a>
+        )}
+        <a href={markdownPath} type="text/markdown">{t.blog.markdownVersion}</a>
+      </div>
+    </header>
+
+    {post.data.tldr && post.data.tldr.length > 0 && (
+      <aside class="tldr-box" aria-label={t.blog.summaryTitle}>
+        <p class="tldr-title">{t.blog.summaryTitle}</p>
+        <ul>
+          {post.data.tldr.map((point) => (
+            <li>{point}</li>
+          ))}
+        </ul>
+      </aside>
+    )}
+
+    <TableOfContents headings={headings} locale={locale} />
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    <PangramBadge
+      postKey={`${locale}/${getPostSlug(post)}`}
+      locale={locale}
+      manualUrl={post.data.pangramUrl}
+    />
+
+    {post.data.faqs && post.data.faqs.length > 0 && (
+      <section class="faq-section" aria-labelledby="faq-heading">
+        <h2 id="faq-heading">{t.blog.faqTitle}</h2>
+        {post.data.faqs.map((faq) => (
+          <details class="faq-item">
+            <summary>{faq.question}</summary>
+            <p>{faq.answer}</p>
+          </details>
+        ))}
+      </section>
+    )}
+
+    <div class="share-bar">
+      <span class="share-label">{t.blog.shareTitle}</span>
+      <a class="share-btn" href={xShareHref} target="_blank" rel="noopener noreferrer">
+        X
+      </a>
+      <a
+        class="share-btn"
+        href={threadsShareHref}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Threads
+      </a>
+      <a
+        class="share-btn"
+        href={linkedinShareHref}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        LinkedIn
+      </a>
+      <button
+        type="button"
+        class="share-btn"
+        id="copy-link-btn"
+        data-url={canonicalUrl}
+        data-label={t.blog.copyLink}
+        data-copied={t.blog.copied}
+      >
+        {t.blog.copyLink}
+      </button>
+    </div>
+
+    {(olderPost || newerPost) && (
+      <nav class="post-nav" aria-label="Post navigation">
+        {olderPost ? (
+          <a class="post-nav-card prev" href={getPostPath(olderPost)}>
+            <span class="post-nav-label">← {t.blog.previousPost}</span>
+            <span class="post-nav-title">{olderPost.data.title}</span>
+          </a>
+        ) : (
+          <div />
+        )}
+        {newerPost && (
+          <a class="post-nav-card next" href={getPostPath(newerPost)}>
+            <span class="post-nav-label">{t.blog.nextPost} →</span>
+            <span class="post-nav-title">{newerPost.data.title}</span>
+          </a>
+        )}
+      </nav>
+    )}
+  </article>
+
+  <script is:inline>
+    const copyBtn = document.getElementById('copy-link-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        const url = copyBtn.getAttribute('data-url') || window.location.href;
+        const original = copyBtn.getAttribute('data-label') || 'Copy link';
+        const copied = copyBtn.getAttribute('data-copied') || 'Copied!';
+        try {
+          await navigator.clipboard.writeText(url);
+          copyBtn.textContent = copied;
+          setTimeout(() => {
+            copyBtn.textContent = original;
+          }, 1800);
+        } catch {
+          copyBtn.textContent = url;
+        }
+      });
+    }
+  </script>
+</BaseLayout>
