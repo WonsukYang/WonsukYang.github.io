@@ -138,7 +138,12 @@ const jsonLdList = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 {ogType === 'article' && tags.map((tag) => <meta property="article:tag" content={tag} />)}
 
 <!-- Academic / Citation Meta (Google Scholar & research aggregators) -->
-{ogType === 'article' && <meta name="citation_title" content={title.replace(/ — .*$/, '')} />}
+{ogType === 'article' && (
+  <meta
+    name="citation_title"
+    content={title.endsWith(` — ${SITE.name}`) ? title.slice(0, -` — ${SITE.name}`.length) : title}
+  />
+)}
 {ogType === 'article' && <meta name="citation_author" content={SITE.author.name} />}
 {ogType === 'article' && pubDate && (
   <meta
