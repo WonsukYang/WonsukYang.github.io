@@ -6,24 +6,39 @@ import { UI_TEXT } from '@/i18n/ui';
 interface Props {
   headings: MarkdownHeading[];
   locale: Locale;
+  mode?: 'rail' | 'mobile';
 }
 
-const { headings, locale } = Astro.props;
+const { headings, locale, mode = 'rail' } = Astro.props;
 const filtered = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const t = UI_TEXT[locale];
 ---
 
 {
-  filtered.length >= 2 && (
-    <details class="toc-box" open>
-      <summary>{t.blog.tocTitle}</summary>
-      <ul class="toc-list">
-        {filtered.map((h) => (
-          <li class={`depth-${h.depth}`}>
-            <a href={`#${h.slug}`}>{h.text}</a>
-          </li>
-        ))}
-      </ul>
-    </details>
-  )
+  filtered.length >= 2 &&
+    (mode === 'rail' ? (
+      <nav aria-label={t.blog.tocTitle} class="toc-rail-nav">
+        <p class="toc-title">{t.blog.tocTitle}</p>
+        <ul class="toc-list">
+          {filtered.map((h) => (
+            <li class={`depth-${h.depth}`}>
+              <a href={`#${h.slug}`} data-toc-link={h.slug}>
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    ) : (
+      <details class="toc-box toc-mobile">
+        <summary>{t.blog.tocTitle}</summary>
+        <ul class="toc-list">
+          {filtered.map((h) => (
+            <li class={`depth-${h.depth}`}>
+              <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    ))
 }

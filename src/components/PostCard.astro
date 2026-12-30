@@ -1,5 +1,4 @@
 ---
-import { formatDate, UI_TEXT } from '@/i18n/ui';
 import { estimateReadingTime, getPostPath, type BlogEntry } from '@/lib/posts';
 
 interface Props {
@@ -8,26 +7,38 @@ interface Props {
 
 const { post } = Astro.props;
 const locale = post.data.lang;
-const t = UI_TEXT[locale];
 const readingTime = estimateReadingTime(post.body, locale);
 const href = getPostPath(post);
+const shortDate = post.data.pubDate.toISOString().slice(0, 10);
+const searchBlob = [post.data.title, post.data.description, ...post.data.tags]
+  .join(' ')
+  .toLowerCase();
 ---
 
-<a class="post-card" href={href}>
-  <div class="post-meta">
-    <time datetime={post.data.pubDate.toISOString()}>
-      {formatDate(post.data.pubDate, locale)}
-    </time>
-    <span aria-hidden="true">·</span>
-    <span>{t.blog.readingTime(readingTime)}</span>
+<a
+  class="post-card"
+  href={href}
+  data-search={searchBlob}
+  data-tags={post.data.tags.map((t) => t.toLowerCase()).join(',')}
+>
+  <time class="post-card-date" datetime={post.data.pubDate.toISOString()}>
+    {shortDate}
+  </time>
+
+  <div class="post-card-main">
+    <h3 class="post-card-title">{post.data.title}</h3>
+    <p class="post-card-desc">{post.data.description}</p>
+    {post.data.tags.length > 0 && (
+      <div class="post-card-tags">
+        {post.data.tags.map((tag) => (
+          <span class="post-card-tag">#{tag}</span>
+        ))}
+      </div>
+    )}
   </div>
-  <h3 class="post-card-title">{post.data.title}</h3>
-  <p class="post-card-desc">{post.data.description}</p>
-  {post.data.tags.length > 0 && (
-    <div class="tag-row">
-      {post.data.tags.map((tag) => (
-        <span class="tag-chip">#{tag}</span>
-      ))}
-    </div>
-  )}
+
+  <span class="post-card-aside">
+    <span>{readingTime}m</span>
+    <span class="post-card-arrow" aria-hidden="true">↗</span>
+  </span>
 </a>

@@ -15,7 +15,7 @@ export const getStaticPaths: GetStaticPaths = () => [
 const locale = (Astro.params.lang === 'ko' ? 'ko' : 'en') as Locale;
 const t = UI_TEXT[locale];
 const posts = await getPublishedPosts(locale);
-const recentPosts = posts.slice(0, 6);
+const recentPosts = posts.slice(0, 8);
 const tags = getTagCounts(posts);
 
 const enUrl = new URL('/en/', SITE.url).href;
@@ -34,14 +34,48 @@ const koUrl = new URL('/ko/', SITE.url).href;
   jsonLd={buildWebSiteSchema(locale)}
 >
   <section class="hero">
-    <p class="eyebrow">{t.home.eyebrow}</p>
-    <h1>{t.home.heading}</h1>
-    <p class="hero-sub">{t.home.subheading}</p>
+    <div>
+      <p class="eyebrow">
+        <span class="accent-dot" aria-hidden="true"></span>
+        {t.home.eyebrow}
+      </p>
+      {locale === 'ko' ? (
+        <h1>
+          AI 시스템, <em>추론 최적화</em>, 그리고 소프트웨어에 관한 기록.
+        </h1>
+      ) : (
+        <h1>
+          Engineering notes on AI systems, <em>inference</em>, and software.
+        </h1>
+      )}
+      <p class="hero-sub">{t.home.subheading}</p>
+    </div>
+
+    <aside class="hero-meta-card" aria-label={locale === 'ko' ? '블로그 정보' : 'Site overview'}>
+      <div class="hero-meta-row">
+        <span class="hero-meta-key">{locale === 'ko' ? '작성자' : 'Author'}</span>
+        <span class="hero-meta-val">{SITE.author.name} · {SITE.author.location}</span>
+      </div>
+      <div class="hero-meta-row">
+        <span class="hero-meta-key">{locale === 'ko' ? '검증' : 'Authorship'}</span>
+        <span class="hero-meta-val">
+          {locale === 'ko' ? 'Pangram 인간 작성 검증' : 'Pangram verified'}
+        </span>
+      </div>
+      <div class="hero-meta-row">
+        <span class="hero-meta-key">{locale === 'ko' ? '인덱스' : 'Index'}</span>
+        <div class="hero-meta-links">
+          <a href={`/${locale}/rss.xml`}>RSS</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href={SITE.author.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </div>
+      </div>
+    </aside>
   </section>
 
   <section class="section">
     <div class="section-header">
-      <h2 class="section-title">{t.home.recentPosts}</h2>
+      <h2 class="section-title">01 / {t.home.recentPosts}</h2>
       <a class="section-link" href={`/${locale}/blog/`}>{t.home.viewAll}</a>
     </div>
 
@@ -59,7 +93,7 @@ const koUrl = new URL('/ko/', SITE.url).href;
   {tags.length > 0 && (
     <section class="section">
       <div class="section-header">
-        <h2 class="section-title">{t.home.topics}</h2>
+        <h2 class="section-title">02 / {t.home.topics}</h2>
       </div>
       <div class="tag-row">
         {tags.map(({ tag, count }) => (

@@ -51,6 +51,15 @@ const targetSwitchPath =
       </nav>
 
       <a
+        class="icon-btn search-hint-btn"
+        href={`/${locale}/blog/#search`}
+        aria-label={locale === 'ko' ? '글 검색' : 'Search posts'}
+        title={locale === 'ko' ? '검색 (⌘K)' : 'Search (⌘K)'}
+      >
+        ⌘K
+      </a>
+
+      <a
         class="lang-switch"
         href={targetSwitchPath}
         hreflang={otherLocale}

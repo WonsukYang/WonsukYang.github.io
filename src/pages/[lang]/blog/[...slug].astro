@@ -108,148 +108,172 @@ const linkedinShareHref = `https://www.linkedin.com/sharing/share-offsite/?url=$
   markdownUrl={markdownUrl}
   jsonLd={jsonLd}
 >
-  <article>
-    <nav class="breadcrumb" aria-label="Breadcrumb">
-      <a href={`/${locale}/`}>{t.nav.home}</a>
-      <span aria-hidden="true">/</span>
-      <a href={`/${locale}/blog/`}>{t.nav.blog}</a>
-      <span aria-hidden="true">/</span>
-      <span>{post.data.title}</span>
-    </nav>
+  <div class="reading-progress" aria-hidden="true">
+    <div class="reading-progress-bar" id="reading-progress-bar"></div>
+  </div>
 
-    <header class="article-header">
-      <div class="post-meta">
-        <time datetime={post.data.pubDate.toISOString()}>
-          {t.blog.published}: {formatDate(post.data.pubDate, locale)}
-        </time>
-        {post.data.updatedDate && (
-          <>
-            <span aria-hidden="true">·</span>
-            <time datetime={post.data.updatedDate.toISOString()}>
-              {t.blog.updated}: {formatDate(post.data.updatedDate, locale)}
-            </time>
-          </>
-        )}
-        <span aria-hidden="true">·</span>
-        <span>{t.blog.readingTime(readingTime)}</span>
-      </div>
+  <div class="article-shell">
+    <article class="article-main">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href={`/${locale}/`}>{t.nav.home}</a>
+        <span aria-hidden="true">/</span>
+        <a href={`/${locale}/blog/`}>{t.nav.blog}</a>
+        <span aria-hidden="true">/</span>
+        <span>{getPostSlug(post)}</span>
+      </nav>
 
-      <h1>{post.data.title}</h1>
-      <p class="article-desc">{post.data.description}</p>
+      <header class="article-header">
+        <h1>{post.data.title}</h1>
+        <p class="article-desc">{post.data.description}</p>
 
-      {post.data.tags.length > 0 && (
-        <div class="tag-row">
-          {post.data.tags.map((tag) => (
-            <a class="tag-chip" href={`/${locale}/tags/${slugifyTag(tag)}/`}>
-              #{tag}
-            </a>
-          ))}
+        <div class="article-meta-grid">
+          <div>
+            <div class="meta-cell-label">{locale === 'ko' ? '작성자' : 'Author'}</div>
+            <div class="meta-cell-value">{SITE.author.name}</div>
+          </div>
+          <div>
+            <div class="meta-cell-label">{t.blog.published}</div>
+            <div class="meta-cell-value">
+              <time datetime={post.data.pubDate.toISOString()}>
+                {formatDate(post.data.pubDate, locale)}
+              </time>
+            </div>
+          </div>
+          {post.data.updatedDate && (
+            <div>
+              <div class="meta-cell-label">{t.blog.updated}</div>
+              <div class="meta-cell-value">
+                <time datetime={post.data.updatedDate.toISOString()}>
+                  {formatDate(post.data.updatedDate, locale)}
+                </time>
+              </div>
+            </div>
+          )}
+          <div>
+            <div class="meta-cell-label">{locale === 'ko' ? '소요 시간' : 'Reading'}</div>
+            <div class="meta-cell-value">{t.blog.readingTime(readingTime)}</div>
+          </div>
         </div>
+
+        {post.data.tags.length > 0 && (
+          <div class="tag-row">
+            {post.data.tags.map((tag) => (
+              <a class="tag-chip" href={`/${locale}/tags/${slugifyTag(tag)}/`}>
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )}
+
+        <div class="article-actions">
+          {translation && (
+            <a
+              class="alt-lang-pill"
+              href={getPostPath(translation)}
+              hreflang={translation.data.lang}
+            >
+              {t.blog.readInOtherLang} →
+            </a>
+          )}
+          <a href={markdownPath} type="text/markdown">{t.blog.markdownVersion}</a>
+        </div>
+      </header>
+
+      {post.data.tldr && post.data.tldr.length > 0 && (
+        <aside class="tldr-box" aria-label={t.blog.summaryTitle}>
+          <p class="tldr-title">{t.blog.summaryTitle}</p>
+          <ul>
+            {post.data.tldr.map((point) => (
+              <li>{point}</li>
+            ))}
+          </ul>
+        </aside>
       )}
 
-      <div class="article-actions">
-        {translation && (
-          <a
-            class="alt-lang-pill"
-            href={getPostPath(translation)}
-            hreflang={translation.data.lang}
-          >
-            {t.blog.readInOtherLang} →
-          </a>
-        )}
-        <a href={markdownPath} type="text/markdown">{t.blog.markdownVersion}</a>
+      <TableOfContents headings={headings} locale={locale} mode="mobile" />
+
+      <div class="prose" id="article-prose">
+        <Content />
       </div>
-    </header>
 
-    {post.data.tldr && post.data.tldr.length > 0 && (
-      <aside class="tldr-box" aria-label={t.blog.summaryTitle}>
-        <p class="tldr-title">{t.blog.summaryTitle}</p>
-        <ul>
-          {post.data.tldr.map((point) => (
-            <li>{point}</li>
+      <PangramBadge
+        postKey={`${locale}/${getPostSlug(post)}`}
+        locale={locale}
+        manualUrl={post.data.pangramUrl}
+      />
+
+      {post.data.faqs && post.data.faqs.length > 0 && (
+        <section class="faq-section" aria-labelledby="faq-heading">
+          <h2 id="faq-heading">{t.blog.faqTitle}</h2>
+          {post.data.faqs.map((faq) => (
+            <details class="faq-item">
+              <summary>{faq.question}</summary>
+              <p>{faq.answer}</p>
+            </details>
           ))}
-        </ul>
-      </aside>
-    )}
+        </section>
+      )}
 
-    <TableOfContents headings={headings} locale={locale} />
+      <div class="share-bar">
+        <span class="share-label">{t.blog.shareTitle}</span>
+        <a class="share-btn" href={xShareHref} target="_blank" rel="noopener noreferrer">
+          X
+        </a>
+        <a
+          class="share-btn"
+          href={threadsShareHref}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Threads
+        </a>
+        <a
+          class="share-btn"
+          href={linkedinShareHref}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          LinkedIn
+        </a>
+        <button
+          type="button"
+          class="share-btn"
+          id="copy-link-btn"
+          data-url={canonicalUrl}
+          data-label={t.blog.copyLink}
+          data-copied={t.blog.copied}
+        >
+          {t.blog.copyLink}
+        </button>
+      </div>
 
-    <div class="prose">
-      <Content />
-    </div>
+      {(olderPost || newerPost) && (
+        <nav class="post-nav" aria-label="Post navigation">
+          {olderPost ? (
+            <a class="post-nav-card prev" href={getPostPath(olderPost)}>
+              <span class="post-nav-label">← {t.blog.previousPost}</span>
+              <span class="post-nav-title">{olderPost.data.title}</span>
+            </a>
+          ) : (
+            <div />
+          )}
+          {newerPost && (
+            <a class="post-nav-card next" href={getPostPath(newerPost)}>
+              <span class="post-nav-label">{t.blog.nextPost} →</span>
+              <span class="post-nav-title">{newerPost.data.title}</span>
+            </a>
+          )}
+        </nav>
+      )}
+    </article>
 
-    <PangramBadge
-      postKey={`${locale}/${getPostSlug(post)}`}
-      locale={locale}
-      manualUrl={post.data.pangramUrl}
-    />
-
-    {post.data.faqs && post.data.faqs.length > 0 && (
-      <section class="faq-section" aria-labelledby="faq-heading">
-        <h2 id="faq-heading">{t.blog.faqTitle}</h2>
-        {post.data.faqs.map((faq) => (
-          <details class="faq-item">
-            <summary>{faq.question}</summary>
-            <p>{faq.answer}</p>
-          </details>
-        ))}
-      </section>
-    )}
-
-    <div class="share-bar">
-      <span class="share-label">{t.blog.shareTitle}</span>
-      <a class="share-btn" href={xShareHref} target="_blank" rel="noopener noreferrer">
-        X
-      </a>
-      <a
-        class="share-btn"
-        href={threadsShareHref}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Threads
-      </a>
-      <a
-        class="share-btn"
-        href={linkedinShareHref}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        LinkedIn
-      </a>
-      <button
-        type="button"
-        class="share-btn"
-        id="copy-link-btn"
-        data-url={canonicalUrl}
-        data-label={t.blog.copyLink}
-        data-copied={t.blog.copied}
-      >
-        {t.blog.copyLink}
-      </button>
-    </div>
-
-    {(olderPost || newerPost) && (
-      <nav class="post-nav" aria-label="Post navigation">
-        {olderPost ? (
-          <a class="post-nav-card prev" href={getPostPath(olderPost)}>
-            <span class="post-nav-label">← {t.blog.previousPost}</span>
-            <span class="post-nav-title">{olderPost.data.title}</span>
-          </a>
-        ) : (
-          <div />
-        )}
-        {newerPost && (
-          <a class="post-nav-card next" href={getPostPath(newerPost)}>
-            <span class="post-nav-label">{t.blog.nextPost} →</span>
-            <span class="post-nav-title">{newerPost.data.title}</span>
-          </a>
-        )}
-      </nav>
-    )}
-  </article>
+    <aside class="article-rail">
+      <TableOfContents headings={headings} locale={locale} mode="rail" />
+    </aside>
+  </div>
 
   <script is:inline>
+    // Copy permalink
     const copyBtn = document.getElementById('copy-link-btn');
     if (copyBtn) {
       copyBtn.addEventListener('click', async () => {
@@ -265,6 +289,70 @@ const linkedinShareHref = `https://www.linkedin.com/sharing/share-offsite/?url=$
         } catch {
           copyBtn.textContent = url;
         }
+      });
+    }
+
+    // Reading progress hairline
+    const progressBar = document.getElementById('reading-progress-bar');
+    const articleProse = document.getElementById('article-prose');
+    if (progressBar && articleProse) {
+      const updateProgress = () => {
+        const rect = articleProse.getBoundingClientRect();
+        const total = Math.max(1, articleProse.offsetHeight - window.innerHeight * 0.6);
+        const passed = Math.min(total, Math.max(0, -rect.top));
+        progressBar.style.width = `${(passed / total) * 100}%`;
+      };
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      updateProgress();
+    }
+
+    // Code block language label + Copy button (AstroPaper / Cactus polish)
+    document.querySelectorAll('#article-prose pre').forEach((pre) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'code-block-wrap';
+      const bar = document.createElement('div');
+      bar.className = 'code-block-bar';
+      const lang = pre.getAttribute('data-language') || 'text';
+      const langSpan = document.createElement('span');
+      langSpan.textContent = lang;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-copy-btn';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', async () => {
+        const code = pre.innerText || '';
+        try {
+          await navigator.clipboard.writeText(code);
+          btn.textContent = 'Copied';
+          setTimeout(() => {
+            btn.textContent = 'Copy';
+          }, 1500);
+        } catch {
+          btn.textContent = 'Error';
+        }
+      });
+      bar.append(langSpan, btn);
+      pre.parentNode?.insertBefore(wrap, pre);
+      wrap.append(bar, pre);
+    });
+
+    // Active TOC heading observer (Distill / Lil'Log margin rail)
+    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+    if (tocLinks.length > 0) {
+      const map = new Map(tocLinks.map((a) => [a.getAttribute('data-toc-link'), a]));
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              tocLinks.forEach((l) => l.classList.remove('active'));
+              map.get(entry.target.id)?.classList.add('active');
+            }
+          }
+        },
+        { rootMargin: '-15% 0px -70% 0px', threshold: 0 },
+      );
+      document.querySelectorAll('#article-prose h2[id], #article-prose h3[id]').forEach((h) => {
+        observer.observe(h);
       });
     }
   </script>

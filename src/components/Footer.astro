@@ -12,27 +12,61 @@ const year = new Date().getFullYear();
 ---
 
 <footer class="site-footer">
-  <div class="footer-inner">
-    <span>© {year} {SITE.author.name}. {t.footer.rights}</span>
-    <div class="footer-links">
-      <a href={SITE.author.github} target="_blank" rel="noopener noreferrer">GitHub</a>
-      {SITE.author.xUrl && (
-        <a href={SITE.author.xUrl} target="_blank" rel="noopener noreferrer">X</a>
-      )}
-      {SITE.author.threadsUrl && (
-        <a href={SITE.author.threadsUrl} target="_blank" rel="noopener noreferrer">
-          Threads
-        </a>
-      )}
-      {SITE.author.linkedinUrl && (
-        <a href={SITE.author.linkedinUrl} target="_blank" rel="noopener noreferrer">
-          LinkedIn
-        </a>
-      )}
-      <a href={`/${locale}/rss.xml`}>{t.footer.rss}</a>
-      <a href="/sitemap-index.xml">{t.footer.sitemap}</a>
-      <a href="/llms.txt">{t.footer.llms}</a>
-      <a href="/llms-full.txt">{t.footer.llmsFull}</a>
+  <div class="footer-grid">
+    <div>
+      <p class="footer-brand">{SITE.name}</p>
+      <p class="footer-note">
+        © {year} {SITE.author.name}. {t.footer.rights}
+      </p>
+    </div>
+
+    <div>
+      <p class="footer-col-title">{locale === 'ko' ? '탐색' : 'Index'}</p>
+      <ul class="footer-col-links">
+        <li><a href={`/${locale}/`}>{t.nav.home}</a></li>
+        <li><a href={`/${locale}/blog/`}>{t.nav.blog}</a></li>
+        <li><a href={`/${locale}/about/`}>{t.nav.about}</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <p class="footer-col-title">{locale === 'ko' ? '채널' : 'Elsewhere'}</p>
+      <ul class="footer-col-links">
+        <li>
+          <a href={SITE.author.github} target="_blank" rel="noopener noreferrer">
+            GitHub
+          </a>
+        </li>
+        {SITE.author.xUrl && (
+          <li>
+            <a href={SITE.author.xUrl} target="_blank" rel="noopener noreferrer">X</a>
+          </li>
+        )}
+        {SITE.author.threadsUrl && (
+          <li>
+            <a href={SITE.author.threadsUrl} target="_blank" rel="noopener noreferrer">
+              Threads
+            </a>
+          </li>
+        )}
+        {SITE.author.linkedinUrl && (
+          <li>
+            <a href={SITE.author.linkedinUrl} target="_blank" rel="noopener noreferrer">
+              LinkedIn
+            </a>
+          </li>
+        )}
+      </ul>
+    </div>
+
+    <div>
+      <p class="footer-col-title">{locale === 'ko' ? '피드 · AI' : 'Feeds & AI'}</p>
+      <ul class="footer-col-links">
+        <li><a href={`/${locale}/rss.xml`}>{t.footer.rss}</a></li>
+        <li><a href="/sitemap-index.xml">{t.footer.sitemap}</a></li>
+        <li><a href="/llms.txt">{t.footer.llms}</a></li>
+        <li><a href="/llms-full.txt">{t.footer.llmsFull}</a></li>
+      </ul>
     </div>
   </div>
 </footer>
